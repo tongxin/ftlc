@@ -5825,12 +5825,14 @@ Expr* Parser::c_stdbit(StringView name, SrcLoc loc) {
         "count_ones", "has_single_bit", "bit_width", "bit_floor", "bit_ceil"};
     StringView core = name.substr(5);
     int bits = 0;
-    static const struct { const char* s; int bits; } sufs[] = {{"_uc", 8}, {"_us", 16}, {"_ui", 32}, {"_ull", 64},
-        {"_ul", 64}};
+    bool ull = false;
+    static const struct { const char* s; int bits; bool ull; } sufs[] = {
+        {"_uc", 8, false}, {"_us", 16, false}, {"_ui", 32, false}, {"_ull", 64, true}, {"_ul", 64, false}};
     for (auto& sf : sufs)
         if (core.ends_with(sf.s)) {
             core = core.substr(0, core.size() - StringView(sf.s).size());
             bits = sf.bits;
+            ull = sf.ull;
             break;
         }
     int op = -1;
@@ -5845,7 +5847,7 @@ Expr* Parser::c_stdbit(StringView name, SrcLoc loc) {
     Type* xt = bits == 8 ? uchar_type
         : bits == 16     ? ushort_type
         : bits == 32     ? uint_type
-        : bits == 64     ? ulong_type
+        : bits == 64     ? (ull ? ullong_type : ulong_type)
                          : x->ty;
     if (!bits) bits = int(int_width(x->ty));
     Expr* r = rt_call(
